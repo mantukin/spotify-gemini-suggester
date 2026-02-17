@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <title>Spotify Gemini Suggester</title>
+  <meta charset="UTF-8">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="popup.css">
+</head>
+
+<body>
+
+  <div id="main-section">
+    <h2>
+      <span class="header-title-group">
+        <img src="icons/icon48.png" alt="" width="20" height="20" id="header-icon" />
+        <span class="header-text">music suggestions on Spotify</span>
+      </span>
+      <span id="randomize-criteria-icon" title="Randomize criteria"><img src="icons/dice-icon128.png" alt="Dice"
+          width="26" height="26"></span>
+      <a id="github-link" href="https://github.com/mantukin/spotify-gemini-suggester" target="_blank" title="View on GitHub" style="display: none;">
+          <img src="icons/github_icon.png" alt="GitHub" width="26" height="26">
+      </a>
+      <span id="settings-icon" title="Settings"><img src="icons/gear-icon128.png" alt="Settings" width="26"
+          height="26"></span>
+    </h2>
+
+    <div id="settings-section" style="display: none;">
+      <h3>Settings</h3>
+      <div class="control-row spotify-only-toggle-row">
+        <label for="spotify-only-mode">Spotify Only Mode:</label>
+        <div class="toggle-switch-container">
+          <label class="toggle-switch">
+            <input type="checkbox" id="spotify-only-mode">
+            <span class="toggle-slider"></span>
+          </label>
+          <span class="toggle-label" id="spotify-only-label">OFF</span>
+        </div>
+      </div>
+      <div class="spotify-only-hint" id="spotify-only-hint" style="display: none;">
+        No AI needed — uses Spotify's Search engine directly. Works best with <b>Genre</b>, <b>Decade</b>, and
+        <b>Type</b>. Mood, Rhythm, Language, and Text search are not available in this mode.
+      </div>
+      <div class="control-row">
+        <label for="spotify-client-id">Spotify Client ID:</label>
+        <input type="text" id="spotify-client-id" placeholder="Enter your Spotify Client ID">
+      </div>
+      <div class="control-row">
+        <label for="spotify-client-secret">Spotify Client Secret:</label>
+        <input type="text" id="spotify-client-secret" placeholder="Enter your Spotify Client Secret">
+      </div>
+      <div id="gemini-settings-group">
+        <div class="control-row">
+          <label for="gemini-api-key">Gemini API Key:</label>
+          <input type="text" id="gemini-api-key" placeholder="Enter your Gemini API Key">
+        </div>
+        <div class="control-row">
+          <label for="primary-model">Primary Model:</label>
+          <select id="primary-model">
+            <option value="gemini-3-pro-preview">gemini-3-pro-preview</option>
+            <option value="gemini-3-flash-preview">gemini-3-flash-preview</option>
+            <option value="gemini-2.5-pro">gemini-2.5-pro</option>
+            <option value="gemini-2.5-flash" selected>gemini-2.5-flash</option>
+            <option value="gemini-2.0-flash">gemini-2.0-flash</option>
+          </select>
+        </div>
+        <div class="control-row">
+          <label for="fallback-model">Fallback Model:</label>
+          <select id="fallback-model">
+            <option value="gemini-3-flash-preview">gemini-3-flash-preview</option>
+            <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+            <option value="gemini-2.0-flash" selected>gemini-2.0-flash</option>
+            <option value="gemini-1.5-flash">gemini-1.5-flash</option>
+          </select>
+        </div>
+      </div>
+      <button id="save-settings">Save Settings</button>
+      <button id="back-to-main" style="background-color: #535353; margin-top: 10px;">Back</button>
+    </div>
+
+    <div class="main-layout" id="main-content-layout">
+      <div class="left-column">
+        <div id="suggestion-result" class="fixed-block">
+          <div id="suggestion-content">
+            <p id="suggestion-placeholder">Ready to suggest music!</p>
+
+            <div id="track-details" style="display: none;">
+              <img id="track-image" src="" alt="Album Art">
+              <p>Title: <span id="track-title"></span></p>
+              <p>Artist: <span id="track-artist"></span></p>
+              <div class="track-actions">
+                <button id="play-track">PLAY ▶</button>
+                <button id="suggest-similar-track">Similar</button>
+              </div>
+            </div>
+            <div id="loading-container" style="display: none;">
+              <div id="loading-spinner"></div>
+              <div id="loading-text">Loading...</div>
+            </div>
+            <div id="error" style="display: none;"></div>
+          </div>
+        </div>
+
+        <div id="history-section" class="fixed-block">
+          <div class="history-tabs">
+            <div class="history-tab active" data-tab="history">History</div>
+            <div class="history-tab" data-tab="recent">Recent</div>
+          </div>
+          <div class="history-content">
+            <div id="history-list" class="history-pane active">
+              <p id="no-history">History is empty.</p>
+            </div>
+            <div id="recently-played-list" class="history-pane">
+              <p class="no-items-placeholder">Loading...</p>
+            </div>
+            <div class="clear-history-container">
+              <button id="clear-history" style="display: none;">Clear History</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="right-column">
+        <div>
+          <h3>Suggest by Criteria</h3>
+          <div class="control-row">
+            <label for="decade">Decade:</label>
+            <select id="decade" style="display: none;">
+              <option value="">Any Decade</option>
+              <option value="1960">60s</option>
+              <option value="1970">70s</option>
+              <option value="1980">80s</option>
+              <option value="1990">90s</option>
+              <option value="2000">00s</option>
+              <option value="2010">10s</option>
+              <option value="2020">20s</option>
+            </select>
+            <div class="custom-dropdown" data-target-select="decade"></div>
+          </div>
+          <div class="control-row">
+            <label for="track-type">Type:</label>
+            <select id="track-type" style="display: none;">
+              <option value="">Any Type</option>
+              <option value="mainstream">Mainstream</option>
+              <option value="underground">Underground</option>
+            </select>
+            <div class="custom-dropdown" data-target-select="track-type"></div>
+          </div>
+          <div class="control-row">
+            <label for="genre">Genre:</label>
+            <select id="genre" style="display: none;">
+              <optgroup label="Pop">
+                <option value="pop">Pop</option>
+                <option value="indie-pop">Indie Pop</option>
+                <option value="synth-pop">Synth Pop</option>
+                <option value="k-pop">K-Pop</option>
+                <option value="j-pop">J-Pop</option>
+              </optgroup>
+              <optgroup label="Rock / Alternative">
+                <option value="rock">Rock</option>
+                <option value="alternative-rock">Alternative Rock</option>
+                <option value="hard-rock">Hard Rock</option>
+                <option value="punk-rock">Punk Rock</option>
+                <option value="hardcore">Hardcore</option>
+                <option value="psychedelic-rock">Psychedelic Rock</option>
+                <option value="grunge">Grunge</option>
+                <option value="emo">Emo</option>
+              </optgroup>
+              <optgroup label="Metal">
+                <option value="heavy-metal">Heavy Metal</option>
+                <option value="death-metal">Death Metal</option>
+                <option value="black-metal">Black Metal</option>
+                <option value="metalcore">Metalcore</option>
+              </optgroup>
+              <optgroup label="Electronic">
+                <option value="electro">Electro</option>
+                <option value="dance">Dance</option>
+                <option value="house">House</option>
+                <option value="techno">Techno</option>
+                <option value="trance">Trance</option>
+                <option value="dubstep">Dubstep</option>
+                <option value="drum-and-bass">Drum & Bass</option>
+                <option value="ambient">Ambient</option>
+                <option value="trip-hop">Trip Hop</option>
+                <option value="idm">IDM / Experimental</option>
+              </optgroup>
+              <optgroup label="Hip-Hop / R&amp;B">
+                <option value="hip-hop">Hip-Hop</option>
+                <option value="r-n-b">R&amp;B</option>
+              </optgroup>
+              <optgroup label="Jazz / Funk / Soul">
+                <option value="jazz">Jazz</option>
+                <option value="blues">Blues</option>
+                <option value="funk">Funk</option>
+                <option value="soul">Soul</option>
+              </optgroup>
+              <optgroup label="Folk / Country">
+                <option value="folk">Folk</option>
+                <option value="country">Country</option>
+                <option value="acoustic">Acoustic</option>
+                <option value="singer-songwriter">Singer-Songwriter</option>
+              </optgroup>
+              <optgroup label="World & Regional">
+                <option value="reggae">Reggae</option>
+                <option value="ska">Ska</option>
+                <option value="dancehall">Dancehall</option>
+                <option value="dub">Dub</option>
+                <option value="latin">Latin</option>
+                <option value="afrobeat">Afrobeat</option>
+                <option value="world-music">World Music</option>
+              </optgroup>
+              <optgroup label="Classical / Soundtracks">
+                <option value="classical">Classical</option>
+                <option value="soundtracks">Soundtracks</option>
+                <option value="anime">Anime</option>
+                <option value="video-game-music">Video Game Music</option>
+                <option value="opera">Opera</option>
+              </optgroup>
+              <optgroup label="Other">
+                <option value="new-age">New Age</option>
+                <option value="industrial">Industrial</option>
+                <option value="goth">Goth</option>
+                <option value="children">Children's</option>
+              </optgroup>
+            </select>
+            <div class="custom-dropdown" data-target-select="genre"></div>
+          </div>
+          <div class="control-row">
+            <label for="mood">Mood:</label>
+            <select id="mood" style="display: none;">
+              <option value="happy">Happy</option>
+              <option value="sad">Sad</option>
+              <option value="energetic">Energetic</option>
+              <option value="calm">Calm</option>
+              <option value="romantic">Romantic</option>
+              <option value="melancholy">Melancholy</option>
+              <option value="upbeat">Upbeat</option>
+              <option value="chilled">Chilled</option>
+              <option value="dark">Dark</option>
+              <option value="epic">Epic</option>
+              <option value="nostalgic">Nostalgic</option>
+              <option value="aggressive">Aggressive</option>
+            </select>
+            <div class="custom-dropdown" data-target-select="mood"></div>
+          </div>
+          <div class="control-row">
+            <label for="rhythm">Rhythm:</label>
+            <select id="rhythm" style="display: none;">
+              <option value="fast">Fast</option>
+              <option value="medium">Medium</option>
+              <option value="slow">Slow</option>
+              <option value="danceable">Danceable</option>
+              <option value="driving">Driving</option>
+              <option value="smooth">Smooth</option>
+            </select>
+            <div class="custom-dropdown" data-target-select="rhythm"></div>
+          </div>
+
+          <div class="control-row criteria-options">
+            <div class="language-control">
+              <select id="language-criteria" class="language-select">
+                <option value="any">Any Lang</option>
+                <option value="english">English</option>
+                <option value="russian">Russian</option>
+                <option value="spanish">Spanish</option>
+                <option value="french">French</option>
+                <option value="german">German</option>
+                <option value="japanese">Japanese</option>
+                <option value="korean">Korean</option>
+              </select>
+            </div>
+            <div id="vocal-instrumental-switch" class="three-state-switch">
+              <span data-value="vocal">Vocal</span>
+              <span data-value="any">Any</span>
+              <span data-value="instrumental">Instr.</span>
+            </div>
+          </div>
+          <button id="suggest-criteria">Suggest</button>
+        </div>
+
+        <hr>
+
+        <div id="suggest-by-text-section">
+          <h3>Suggest by Text</h3>
+          <div class="control-row">
+            <label for="example-type">Type:</label>
+            <select id="example-type">
+              <option value="similar" selected>Similar to</option>
+              <option value="direct">Direct Query</option>
+            </select>
+          </div>
+          <div class="control-row example-input-wrapper">
+            <label for="example-text">Query:</label>
+            <input type="text" id="example-text" placeholder="Track title, artist or description">
+            <button id="clear-example-text" class="clear-button" title="Clear" style="display: none;">×</button>
+          </div>
+          <div class="control-row">
+            <label for="language-example" style="width: auto; margin-right: 5px;">Lang:</label>
+            <select id="language-example" class="language-select-full">
+              <option value="any">Any Language</option>
+              <option value="english">English</option>
+              <option value="russian">Russian</option>
+              <option value="spanish">Spanish</option>
+              <option value="french">French</option>
+              <option value="german">German</option>
+              <option value="japanese">Japanese</option>
+              <option value="korean">Korean</option>
+            </select>
+          </div>
+          <button id="suggest-example">Suggest</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+
+</html>
